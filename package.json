@@ -1,0 +1,103 @@
+{
+  "name": "papertex-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PaperTeX - a local-first LaTeX paper editor for the desktop",
+  "author": "porply1 and PaperTeX contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/porply1/papertex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/porply1/papertex/issues"
+  },
+  "homepage": "https://github.com/porply1/papertex#readme",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "npm run build:electron && concurrently -k -n RENDERER,ELECTRON -c cyan,magenta \"vite --host 127.0.0.1\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:renderer": "vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test": "vitest run",
+    "build": "npm run typecheck && npm run test && npm run build:electron && npm run build:renderer",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder",
+    "pack:win": "npm run build && electron-builder --win --x64 --dir",
+    "dist:win": "npm run build && electron-builder --win portable nsis --x64"
+  },
+  "dependencies": {
+    "archiver": "latest"
+  },
+  "devDependencies": {
+    "@monaco-editor/react": "latest",
+    "@types/archiver": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "latest",
+    "concurrently": "latest",
+    "cross-env": "latest",
+    "electron": "latest",
+    "electron-builder": "latest",
+    "lucide-react": "latest",
+    "monaco-editor": "latest",
+    "pdfjs-dist": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "typescript": "latest",
+    "vite": "latest",
+    "vitest": "latest",
+    "wait-on": "latest"
+  },
+  "build": {
+    "appId": "io.github.porply1.papertex",
+    "productName": "PaperTeX",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "artifactName": "PaperTeX-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "artifactName": "PaperTeX-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "PaperTeX-Portable-${version}-${arch}.${ext}",
+      "requestExecutionLevel": "user"
+    },
+    "nsis": {
+      "artifactName": "PaperTeX-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PaperTeX"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity"
+    }
+  }
+}

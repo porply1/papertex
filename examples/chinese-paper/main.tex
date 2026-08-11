@@ -1,0 +1,52 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\geometry{left=2.8cm,right=2.8cm,top=2.6cm,bottom=2.6cm}
+
+\title{PaperTeX 示例论文}
+\author{作者姓名}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+这是 PaperTeX 的中文示例论文。你可以在独立桌面窗口中编辑源文件、编译并预览 PDF。
+
+\textbf{关键词：} LaTeX；学术写作；桌面应用
+\end{abstract}
+
+\section{引言}
+PaperTeX 将项目文件保存在本机，并调用本机 LaTeX 编译器生成 PDF。
+
+\section{方法}
+一个行内公式示例为 $E = mc^2$，独立公式示例如下：
+\begin{equation}
+  f(x) = \int_{-\infty}^{\infty} \hat{f}(\xi)e^{2\pi i x\xi}\,d\xi.
+\end{equation}
+
+\section{结果}
+表~\ref{tab:example} 展示了示例数据。
+\begin{table}[htbp]
+  \centering
+  \caption{示例表格}
+  \label{tab:example}
+  \begin{tabular}{lcc}
+    \toprule
+    指标 & 组 A & 组 B \\
+    \midrule
+    均值 & 12.4 & 13.1 \\
+    标准差 & 1.8 & 1.6 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{结论}
+从这里继续撰写你的论文。
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
