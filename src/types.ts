@@ -7,6 +7,7 @@ export interface EditorTab {
   name: string
   kind: 'text' | 'image' | 'unsupported'
   content: string
+  savedContent?: string
   mime?: string
   dirty: boolean
 }

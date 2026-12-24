@@ -17,7 +17,14 @@ export function useEditorTabs(notify: Notify) {
   }, [])
 
   const [queue] = useState(() => createSaveQueue({
-    write: (path, content) => window.papertex.writeTextFile(path, content),
+    write: async (path, content) => {
+      const tab = tabsRef.current.find((item) => item.path === path)
+      if (tab?.savedContent === undefined) throw new Error('找不到已载入的文本版本')
+      const backup = await window.papertex.writeTextFile(path, content, tab.savedContent)
+      // Even when a newer edit is queued, its baseline is this completed write.
+      updateTabs((items) => items.map((item) => item.path === path ? { ...item, savedContent: content } : item))
+      if (backup) notify(`已在原文件旁备份磁盘版本：${backup}`, 'success')
+    },
     saved: (path) => updateTabs((tabs) => tabs.map((tab) => tab.path === path ? { ...tab, dirty: false } : tab)),
     error: (path, error) => notify(`保存 ${path} 失败：${errorMessage(error)}`, 'error'),
     status: setSaveStatus,
@@ -62,7 +69,8 @@ export function useEditorTabs(notify: Notify) {
     try {
       let tab: EditorTab
       if (isTextFile(filePath)) {
-        tab = { path: filePath, name: baseName(filePath), kind: 'text', content: await window.papertex.readTextFile(filePath), dirty: false }
+        const content = await window.papertex.readTextFile(filePath)
+        tab = { path: filePath, name: baseName(filePath), kind: 'text', content, savedContent: content, dirty: false }
       } else if (isImageFile(filePath)) {
         const asset = await window.papertex.readAsset(filePath)
         tab = { path: filePath, name: baseName(filePath), kind: 'image', content: asset.dataUrl, mime: asset.mime, dirty: false }
@@ -74,6 +82,23 @@ export function useEditorTabs(notify: Notify) {
       setActivePath(filePath)
     } catch (error) {
       notify(`无法打开文件：${errorMessage(error)}`, 'error')
+    }
+  }, [notify, updateTabs])
+
+  const refreshTabs = useCallback(async () => {
+    const project = generation.current
+    for (const tab of tabsRef.current) {
+      if (project !== generation.current) return
+      if (tab.kind !== 'text' || tab.dirty) continue
+      try {
+        const content = await window.papertex.readTextFile(tab.path)
+        if (content === tab.content) continue
+        // A keystroke, save, rename, or project change replaces the object.
+        // Only update the exact clean tab we started reading.
+        updateTabs((items) => items.map((item) => item === tab ? { ...item, content, savedContent: content } : item))
+      } catch (error) {
+        if (tabsRef.current.includes(tab)) notify(`无法刷新 ${tab.path}：${errorMessage(error)}`, 'error')
+      }
     }
   }, [notify, updateTabs])
 
@@ -95,5 +120,5 @@ export function useEditorTabs(notify: Notify) {
   }, [queue, updateTabs])
 
   return { tabs, activePath, setActivePath, loadPath, updateTabs, resetTabs,
-    handleEditorChange, closeTab, saveStatus, flushAll: queue.flushAll }
+    handleEditorChange, closeTab, refreshTabs, saveStatus, flushAll: queue.flushAll }
 }

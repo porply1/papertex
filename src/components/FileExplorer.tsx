@@ -134,7 +134,7 @@ export function FileExplorer({
         <button className="icon-button" title="新建文件夹" onClick={onCreateFolder}><FolderPlus size={16} /></button>
         <button className="icon-button" title="导入图片或文件" onClick={onImport}><ImagePlus size={16} /></button>
         <span className="explorer-toolbar__spacer" />
-        <button className="icon-button" title="刷新文件树" onClick={onRefresh}><RefreshCw size={15} /></button>
+        <button className="icon-button" title="刷新文件树和已保存的文本 (F5)" onClick={onRefresh}><RefreshCw size={15} /></button>
       </div>
       <div className="file-tree" role="tree">
         {nodes.length ? nodes.map((node) => (

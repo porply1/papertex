@@ -50,7 +50,7 @@ export default function App() {
   const { notify, toasts, dismiss } = useNotifications()
   const { theme, setTheme, leftWidth, rightWidth, startResize } = useWorkspaceLayout()
   const { tabs, activePath, setActivePath, resetTabs, loadPath, updateTabs,
-    handleEditorChange, closeTab, saveStatus, flushAll } = useEditorTabs(notify)
+    handleEditorChange, closeTab, refreshTabs, saveStatus, flushAll } = useEditorTabs(notify)
   const { compilers, setCompilers, engine, setEngine, compiling, result,
     compilerDialogOpen, setCompilerDialogOpen, checkingCompilers, redetectCompilers,
     previewView, setPreviewView, compile, stopCompile, savePdf, resetCompilation
@@ -135,10 +135,22 @@ export default function App() {
     try {
       const snapshot = await window.papertex.refreshProject()
       setTree(snapshot.tree)
+      await refreshTabs()
     } catch (error) {
       notify(`刷新失败：${errorMessage(error)}`, 'error')
     }
-  }, [notify, project])
+  }, [notify, project, refreshTabs])
+
+  useEffect(() => {
+    // Some embedded editors consume F5 before the native menu accelerator.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'F5' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      event.preventDefault()
+      if (!event.repeat) void refreshProject()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [refreshProject])
 
   const handleFileOpen = useCallback((node: FileNode) => {
     if (node.kind === 'file') void loadPath(node.path)

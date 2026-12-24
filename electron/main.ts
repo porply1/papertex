@@ -12,6 +12,7 @@ import {
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { createApplicationMenu } from './menu'
+import { saveDocument } from './lib/save-document'
 import { readTree, toRelative } from './lib/project-tree'
 import { compileLatex, detectCompilers, stopCompilation } from './lib/compiler'
 import { resolveProjectPath, validateEntryName } from './lib/path-safety'
@@ -268,11 +269,23 @@ function registerIpc(): void {
 
   ipcMain.handle(
     'file:write-text',
-    async (_event, relativePath: unknown, content: unknown): Promise<void> => {
+    async (_event, relativePath: unknown, content: unknown, expected: unknown): Promise<string | null> => {
       const target = await resolveProjectPath(requireProject(), ensureString(relativePath, '文件路径'), { mustExist: true })
       const text = ensureString(content, '文件内容')
       if (Buffer.byteLength(text, 'utf8') > MAX_TEXT_FILE_SIZE) throw new Error('文本文件超过 10 MB，拒绝保存')
-      await writeFile(target, text, 'utf8')
+      if ((await stat(target)).size > MAX_TEXT_FILE_SIZE) throw new Error('磁盘文件超过 10 MB，无法安全比较')
+      return saveDocument(target, ensureString(expected, '原始内容'), text, async () => {
+        const choice = await dialog.showMessageBox(mainWindow!, {
+          type: 'warning',
+          title: '文件已被其他程序修改',
+          message: `“${relativePath}”的磁盘内容已改变`,
+          detail: '取消会保留磁盘内容和当前编辑。继续保存会先在同一目录备份磁盘版本为 .bak 文件，再写入编辑器中的内容。',
+          buttons: ['取消保存', '备份磁盘版本并保存'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        return choice.response === 1
+      })
     },
   )
 

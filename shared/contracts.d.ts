@@ -81,7 +81,7 @@ export interface PaperTeXApi {
   exportProjectZip: () => Promise<string | null>
   revealProject: () => Promise<void>
   readTextFile: (path: string) => Promise<string>
-  writeTextFile: (path: string, content: string) => Promise<void>
+  writeTextFile: (path: string, content: string, expected: string) => Promise<string | null>
   readAsset: (path: string) => Promise<AssetResult>
   createEntry: (parentPath: string, name: string, kind: FileNodeKind) => Promise<ProjectSnapshot>
   renameEntry: (path: string, newName: string) => Promise<ProjectSnapshot>
