@@ -2,6 +2,7 @@ import Editor, { type OnMount } from '@monaco-editor/react'
 import { Braces, FileImage, FileText, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { languageForFile } from '../lib/files'
+import { latexCompletions } from '../lib/latexCompletions'
 import { monaco } from '../monaco'
 import type { Diagnostic, EditorTab } from '../types'
 
@@ -26,32 +27,13 @@ function configureLatex() {
   monaco.languages.registerCompletionItemProvider('latex', {
     triggerCharacters: ['\\', '{'],
     provideCompletionItems(model, position) {
-      const word = model.getWordUntilPosition(position)
-      const range = {
-        startLineNumber: position.lineNumber,
-        endLineNumber: position.lineNumber,
-        startColumn: word.startColumn,
-        endColumn: word.endColumn,
-      }
-      const snippets = [
-        ['section', '\\section{${1:标题}}', '章节'],
-        ['subsection', '\\subsection{${1:标题}}', '二级章节'],
-        ['begin', '\\begin{${1:environment}}\n\t${2}\n\\end{${1:environment}}', '环境'],
-        ['figure', '\\begin{figure}[htbp]\n\t\\centering\n\t\\includegraphics[width=${1:0.8}\\textwidth]{${2:figures/image}}\n\t\\caption{${3:图注}}\n\t\\label{fig:${4:label}}\n\\end{figure}', '图片环境'],
-        ['table', '\\begin{table}[htbp]\n\t\\centering\n\t\\caption{${1:表题}}\n\t\\begin{tabular}{${2:lcc}}\n\t\t\\toprule\n\t\t${3:内容} \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\\end{table}', '表格环境'],
-        ['cite', '\\cite{${1:key}}', '引用文献'],
-        ['ref', '\\ref{${1:label}}', '交叉引用'],
-        ['equation', '\\begin{equation}\n\t${1}\n\\end{equation}', '公式环境'],
-        ['itemize', '\\begin{itemize}\n\t\\item ${1}\n\\end{itemize}', '无序列表'],
-      ]
+      const line = model.getLineContent(position.lineNumber)
       return {
-        suggestions: snippets.map(([label, insertText, detail]) => ({
-          label: `\\${label}`,
+        suggestions: latexCompletions(line, position.column).map(({ startColumn, endColumn, ...snippet }) => ({
+          ...snippet,
           kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText,
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail,
-          range,
+          range: new monaco.Range(position.lineNumber, startColumn, position.lineNumber, endColumn),
         })),
       }
     },
@@ -195,6 +177,15 @@ export function EditorPane({
             onChange={(value) => onChange(activeTab.path, value ?? '')}
             options={{
               automaticLayout: true,
+              tabCompletion: 'on',
+              quickSuggestions: false,
+              wordBasedSuggestions: 'off',
+              acceptSuggestionOnEnter: 'off',
+              suggestSelection: 'first',
+              lineNumbersMinChars: 3,
+              scrollbar: { verticalScrollbarSize: 9, horizontalScrollbarSize: 9 },
+              overviewRulerLanes: 0,
+              hideCursorInOverviewRuler: true,
               fontFamily: "'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace",
               fontSize: 14,
               lineHeight: 23,
