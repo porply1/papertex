@@ -50,7 +50,7 @@ await screenshot('before')
 const initial = await evaluate(`({
   title: document.title,
   project: document.querySelector('.project-switcher strong')?.textContent,
-  compiler: document.querySelector('.compiler-health')?.textContent?.trim(),
+  compiler: document.querySelector('.compiler-settings')?.getAttribute('title'),
   editorVisible: Boolean(document.querySelector('.monaco-editor')),
   fatalText: document.body.innerText.includes('应用初始化失败')
 })`)

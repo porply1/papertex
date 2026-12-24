@@ -4,8 +4,8 @@ type Theme = 'light' | 'dark'
 
 export function useWorkspaceLayout() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('papertex-theme') === 'dark' ? 'dark' : 'light'))
-  const [leftWidth, setLeftWidth] = useState(() => Number(localStorage.getItem('papertex-left-width')) || 244)
-  const [rightWidth, setRightWidth] = useState(() => Number(localStorage.getItem('papertex-right-width')) || 520)
+  const [leftWidth, setLeftWidth] = useState(() => Number(localStorage.getItem('papertex-left-width')) || 216)
+  const [rightWidth, setRightWidth] = useState(() => Number(localStorage.getItem('papertex-right-width')) || 480)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('papertex-theme', theme)

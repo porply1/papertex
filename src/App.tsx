@@ -282,7 +282,9 @@ export default function App() {
       <div className="app-shell">
         <Welcome
           compilers={compilers}
-          loading={false}
+          theme={theme}
+          modifier={platform === 'darwin' ? '⌘' : 'Ctrl'}
+          onToggleTheme={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}
           onOpen={() => void openProject()}
           onCreate={(template) => void createProject(template)}
           onCompilerSettings={() => setCompilerDialogOpen(true)}
@@ -317,9 +319,8 @@ export default function App() {
       <div className="workspace">
         <div className="workspace__left" style={{ width: leftWidth }}>
           <FileExplorer
-            project={project}
             nodes={tree}
-            selectedPath={selectedPath}
+            selectedPath={selectedPath ?? activePath}
             selectedNode={selectedNode}
             expanded={expanded}
             onSelect={(node) => setSelectedPath(node.path)}
@@ -335,7 +336,6 @@ export default function App() {
             onRename={() => selectedNode && setInputMode('rename')}
             onDelete={() => selectedNode && setDeleteOpen(true)}
             onRefresh={() => void refreshProject()}
-            onExport={() => void exportZip()}
             onRevealProject={() => void window.papertex.revealProject()}
           />
         </div>
@@ -348,7 +348,7 @@ export default function App() {
             diagnostics={result?.diagnostics ?? []}
             rootDocument={rootDocument}
             jumpTarget={jumpTarget}
-            onActivate={setActivePath}
+            onActivate={(path) => { setActivePath(path); setSelectedPath(path) }}
             onClose={(filePath) => void closeTab(filePath)}
             onChange={handleEditorChange}
             onCursorChange={(line, column) => setCursor({ line, column })}
@@ -361,9 +361,7 @@ export default function App() {
             compiling={compiling}
             view={previewView}
             onViewChange={setPreviewView}
-            onCompile={() => void compile()}
-            onStop={() => void stopCompile()}
-            onSavePdf={() => void savePdf()}
+            modifier={platform === 'darwin' ? '⌘' : 'Ctrl'}
             onDiagnostic={(diagnostic) => void handleDiagnostic(diagnostic)}
           />
         </div>
@@ -371,9 +369,9 @@ export default function App() {
       <footer className="statusbar">
         <span className={`save-state save-state--${saveStatus}`}>
           {saveStatus === 'saving' ? <LoaderCircle className="spin" size={12} /> : saveStatus === 'error' ? <WifiOff size={12} /> : <Save size={12} />}
-          {saveStatus === 'saving' ? '正在保存' : saveStatus === 'error' ? '保存失败' : '已自动保存'}
+          {saveStatus === 'saving' ? '正在保存' : saveStatus === 'error' ? '保存失败' : '已保存'}
         </span>
-        <span>{activePath ?? '未打开文件'}</span>
+        <span className="statusbar__path">{activePath ?? '未打开文件'}</span>
         <i />
         <span>UTF-8</span>
         <span>行 {cursor.line}，列 {cursor.column}</span>

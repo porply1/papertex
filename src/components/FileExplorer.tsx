@@ -1,5 +1,4 @@
 import {
-  Archive,
   ChevronDown,
   ChevronRight,
   File,
@@ -17,11 +16,10 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
-import type { FileNode, ProjectInfo } from '../types'
+import type { FileNode } from '../types'
 import { extension } from '../lib/files'
 
 interface FileExplorerProps {
-  project: ProjectInfo
   nodes: FileNode[]
   selectedPath: string | null
   expanded: Set<string>
@@ -35,7 +33,6 @@ interface FileExplorerProps {
   onRename: () => void
   onDelete: () => void
   onRefresh: () => void
-  onExport: () => void
   onRevealProject: () => void
 }
 
@@ -103,7 +100,6 @@ function TreeNode({ node, depth, selectedPath, expanded, onSelect, onOpen, onTog
 }
 
 export function FileExplorer({
-  project,
   nodes,
   selectedPath,
   expanded,
@@ -117,23 +113,16 @@ export function FileExplorer({
   onRename,
   onDelete,
   onRefresh,
-  onExport,
   onRevealProject,
 }: FileExplorerProps) {
   return (
     <aside className="file-explorer">
-      <div className="panel-heading">
-        <div>
-          <span className="panel-heading__eyebrow">项目</span>
-          <strong title={project.path}>{project.name}</strong>
-        </div>
-        <button className="icon-button" title="在系统文件管理器中显示" onClick={onRevealProject}><FolderSearch size={16} /></button>
-      </div>
       <div className="explorer-toolbar">
+        <strong>文件</strong>
+        <span className="explorer-toolbar__spacer" />
         <button className="icon-button" title="新建文件" onClick={onCreateFile}><FilePlus2 size={16} /></button>
         <button className="icon-button" title="新建文件夹" onClick={onCreateFolder}><FolderPlus size={16} /></button>
         <button className="icon-button" title="导入图片或文件" onClick={onImport}><ImagePlus size={16} /></button>
-        <span className="explorer-toolbar__spacer" />
         <button className="icon-button" title="刷新文件树和已保存的文本 (F5)" onClick={onRefresh}><RefreshCw size={15} /></button>
       </div>
       <div className="file-tree" role="tree">
@@ -156,11 +145,12 @@ export function FileExplorer({
         {selectedNode ? (
           <div className="selected-actions">
             <span title={selectedNode.path}>{selectedNode.name}</span>
+            <button className="icon-button" title="在文件管理器中显示" onClick={onRevealProject}><FolderSearch size={15} /></button>
             <button className="icon-button" title="重命名" onClick={onRename}><Pencil size={14} /></button>
             <button className="icon-button icon-button--danger" title="移到回收站" onClick={onDelete}><Trash2 size={14} /></button>
           </div>
         ) : (
-          <button className="explorer-footer__action" onClick={onExport}><Archive size={14} /> 导出项目 ZIP</button>
+          <button className="explorer-footer__action" onClick={onRevealProject}><FolderSearch size={15} /> 在文件管理器中显示</button>
         )}
       </div>
     </aside>

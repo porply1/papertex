@@ -31,7 +31,7 @@ export function useCompilation(rootDocument: string, flushAll: () => Promise<voi
       if (project !== generation.current) return
       setResult(next)
       setPreviewView(next.success ? 'pdf' : 'logs')
-      notify(next.message ?? (next.success ? '编译成功' : '编译失败'), next.success ? 'success' : 'error')
+      if (!next.success) notify(next.message ?? '编译失败', 'error')
       if (!next.success && !compilers.some((item) => item.available)) setCompilerDialogOpen(true)
     } catch (error) {
       if (project !== generation.current) return

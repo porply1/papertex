@@ -38,7 +38,7 @@ Agent 可以读取 `diagnostics` 定位文件和行号，修复后重复执行 `
 - 自动检测 `latexmk`、XeLaTeX、pdfLaTeX 和 Tectonic
 - 编译超时、手动停止、禁用 shell escape
 - LaTeX 错误与警告解析，点击诊断跳转到源码行
-- PDF.js 多页预览、缩放、翻页和 PDF 导出
+- PDF.js 多页预览、自动适应栏宽、手动缩放、翻页和 PDF 导出
 - 项目 ZIP 导出、图片预览、深浅主题、可拖动分栏
 - 原生桌面菜单及快捷键
 
@@ -65,9 +65,9 @@ Ubuntu / Debian / WSL：
 sudo apt install latexmk texlive-xetex texlive-lang-chinese texlive-latex-extra
 ```
 
-Windows 可以安装 MiKTeX 或 TeX Live；macOS 可以安装 MacTeX。安装后完全退出并重新打开 PaperTeX，再点击顶部的编译器状态进行检测。使用 MiKTeX 时，PaperTeX 会在编译命令中启用缺失宏包的自动安装，避免后台编译被确认窗口卡住。
+Windows 可以安装 MiKTeX 或 TeX Live；macOS 可以安装 MacTeX。安装后完全退出并重新打开 PaperTeX，再点击工具栏右侧的「编译器设置」重新检测。使用 MiKTeX 时，PaperTeX 会在编译命令中启用缺失宏包的自动安装，避免后台编译被确认窗口卡住。
 
-中文模板使用 `ctexart`，推荐 XeLaTeX。欢迎页的「检查环境」可在打开项目之前查看编译器和安装提示。PaperTeX 使用 `latexmk -xelatex`，因此只有同时检测到 XeLaTeX 才会使用 latexmk。自动选择依次尝试 latexmk、XeLaTeX、pdfLaTeX、Tectonic 中第一个可用选项。检测到可执行程序并不代表模板依赖的所有宏包均已安装。
+中文模板使用 `ctexart`，推荐 XeLaTeX。点击欢迎页左下角的编译器名称或「检查编译环境」，可以查看编译器和安装提示。PaperTeX 使用 `latexmk -xelatex`，因此只有同时检测到 XeLaTeX 才会使用 latexmk。自动选择依次尝试 latexmk、XeLaTeX、pdfLaTeX、Tectonic 中第一个可用选项。检测到可执行程序并不代表模板依赖的所有宏包均已安装。
 
 ## 测试与构建
 
@@ -99,10 +99,14 @@ npm run dist        # 当前平台的安装包 / AppImage
 | 打开项目 | `Ctrl/Cmd + O` |
 | 新建项目 | `Ctrl/Cmd + Shift + N` |
 | 保存全部 | `Ctrl/Cmd + S` |
+| 补全 LaTeX 命令或跳到下一个参数 | `Tab` |
+| 返回上一个参数 | `Shift + Tab` |
 | 编译论文 | `Ctrl/Cmd + Enter` |
 | 停止编译 | `Ctrl/Cmd + .` |
 | 导出 PDF | `Ctrl/Cmd + Shift + S` |
 | 刷新文件树和已保存的文本 | `F5` |
+
+在 `.tex` 文件里输入 `\sec` 后按 `Tab`，会插入 `\section{}` 并将光标放进花括号。输入 `\frac` 后按 `Tab`，可依次填写分子和分母。输入 `\begin{equ` 后按 `Tab`，会补齐整个 `equation` 环境。补全在本地运行。
 
 ## 安全边界
 

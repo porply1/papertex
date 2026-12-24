@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleHelp, RefreshCw, Terminal, X, XCircle } from 'lucide-react'
+import { CheckCircle2, CircleHelp, RefreshCw, X, XCircle } from 'lucide-react'
 import type { CompilerInfo, InitialState } from '../types'
 
 interface CompilerDialogProps {
@@ -40,7 +40,7 @@ export function CompilerDialog({ open, platform, compilers, checking, onClose, o
     <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="dialog compiler-dialog" role="dialog" aria-labelledby="compiler-title">
         <button type="button" className="dialog__close icon-button" onClick={onClose} aria-label="关闭"><X size={17} /></button>
-        <div className="compiler-dialog__title"><span><Terminal size={22} /></span><div><h2 id="compiler-title">本地 LaTeX 编译器</h2><p>PaperTeX 只会调用本机程序，论文内容不会上传。</p></div></div>
+        <h2 id="compiler-title">本地 LaTeX 编译器</h2>
         <div className="compiler-list">
           {compilers.map((item) => (
             <div className={`compiler-row ${item.available ? 'compiler-row--ready' : ''}`} key={item.id}>
