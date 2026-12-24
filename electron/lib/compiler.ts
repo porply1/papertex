@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { CompileRequest, CompileResult, CompilerInfo } from '../types'
+import type { CompileRequest, CompileResult, CompilerInfo } from '../../shared/contracts'
 import { parseLatexDiagnostics } from './diagnostics'
 import { resolveProjectPath } from './path-safety'
 
@@ -120,10 +120,18 @@ export async function detectCompilers(): Promise<CompilerInfo[]> {
   for (const command of compilerCommands) {
     results.push(await inspectCompiler(command))
   }
-  return results
+  return resolveCompilerDependencies(results)
 }
 
-function chooseEngine(requested: CompileRequest['engine'], available: CompilerInfo[]): CompilerInfo['id'] | null {
+export function resolveCompilerDependencies(results: CompilerInfo[]): CompilerInfo[] {
+  // Our latexmk command always runs with -xelatex, even for English projects.
+  if (results.some((item) => item.id === 'xelatex' && item.available)) return results
+  return results.map((item) => item.id === 'latexmk' && item.available
+    ? { ...item, available: false, unavailableReason: '已检测到 latexmk，缺少 XeLaTeX' }
+    : item)
+}
+
+export function chooseEngine(requested: CompileRequest['engine'], available: CompilerInfo[]): CompilerInfo['id'] | null {
   if (requested !== 'auto') {
     return available.find((item) => item.id === requested && item.available)?.id ?? null
   }
@@ -175,19 +183,21 @@ export async function compileLatex(
   const detected = compilers ?? (await detectCompilers())
   const engine = chooseEngine(request.engine, detected)
   if (!engine) {
+    const reason = detected.find((item) => item.unavailableReason && (request.engine === 'auto' || item.id === request.engine))?.unavailableReason
     return {
       success: false,
-      log: '未检测到可用的 LaTeX 编译器。请安装 TeX Live、MiKTeX 或 Tectonic，安装后重启 PaperTeX。',
+      log: reason ?? '未检测到可用的 LaTeX 编译器。请安装 TeX Live、MiKTeX 或 Tectonic，安装后重启 PaperTeX。',
       durationMs: Date.now() - startedAt,
       diagnostics: [],
-      message: request.engine === 'auto' ? '未检测到 LaTeX 编译器' : `未检测到 ${request.engine}`,
+      message: reason ?? (request.engine === 'auto' ? '未检测到 LaTeX 编译器' : `未检测到 ${request.engine}`),
     }
   }
 
   canceledByUser = false
   const outputDir = await mkdtemp(path.join(os.tmpdir(), 'papertex-compile-'))
   const cwd = path.dirname(sourcePath)
-  const sourceName = path.basename(sourcePath)
+  const basename = path.basename(sourcePath)
+  const sourceName = basename.startsWith('-') ? `./${basename}` : basename
   const isMiKTeX = detected.some((item) => item.available && /miktex/i.test(item.version ?? ''))
   const commandLabel = `${engine} ${buildArgs(engine, sourceName, outputDir, isMiKTeX).join(' ')}`
   let combinedLog = `$ ${commandLabel}\n\n`
@@ -225,7 +235,7 @@ export async function compileLatex(
       log: combinedLog,
       durationMs,
       pdfBase64,
-      diagnostics: parseLatexDiagnostics(combinedLog, projectRoot),
+      diagnostics: parseLatexDiagnostics(combinedLog, projectRoot, cwd),
       message: success ? '编译成功' : canceled ? '编译已停止' : timedOut ? '编译超时' : '编译失败',
     }
   } finally {

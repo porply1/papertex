@@ -2,6 +2,7 @@ import Editor, { type OnMount } from '@monaco-editor/react'
 import { Braces, FileImage, FileText, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { languageForFile } from '../lib/files'
+import { latexCompletions } from '../lib/latexCompletions'
 import { monaco } from '../monaco'
 import type { Diagnostic, EditorTab } from '../types'
 
@@ -26,32 +27,13 @@ function configureLatex() {
   monaco.languages.registerCompletionItemProvider('latex', {
     triggerCharacters: ['\\', '{'],
     provideCompletionItems(model, position) {
-      const word = model.getWordUntilPosition(position)
-      const range = {
-        startLineNumber: position.lineNumber,
-        endLineNumber: position.lineNumber,
-        startColumn: word.startColumn,
-        endColumn: word.endColumn,
-      }
-      const snippets = [
-        ['section', '\\section{${1:标题}}', '章节'],
-        ['subsection', '\\subsection{${1:标题}}', '二级章节'],
-        ['begin', '\\begin{${1:environment}}\n\t${2}\n\\end{${1:environment}}', '环境'],
-        ['figure', '\\begin{figure}[htbp]\n\t\\centering\n\t\\includegraphics[width=${1:0.8}\\textwidth]{${2:figures/image}}\n\t\\caption{${3:图注}}\n\t\\label{fig:${4:label}}\n\\end{figure}', '图片环境'],
-        ['table', '\\begin{table}[htbp]\n\t\\centering\n\t\\caption{${1:表题}}\n\t\\begin{tabular}{${2:lcc}}\n\t\t\\toprule\n\t\t${3:内容} \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\\end{table}', '表格环境'],
-        ['cite', '\\cite{${1:key}}', '引用文献'],
-        ['ref', '\\ref{${1:label}}', '交叉引用'],
-        ['equation', '\\begin{equation}\n\t${1}\n\\end{equation}', '公式环境'],
-        ['itemize', '\\begin{itemize}\n\t\\item ${1}\n\\end{itemize}', '无序列表'],
-      ]
+      const line = model.getLineContent(position.lineNumber)
       return {
-        suggestions: snippets.map(([label, insertText, detail]) => ({
-          label: `\\${label}`,
+        suggestions: latexCompletions(line, position.column).map(({ startColumn, endColumn, ...snippet }) => ({
+          ...snippet,
           kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText,
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail,
-          range,
+          range: new monaco.Range(position.lineNumber, startColumn, position.lineNumber, endColumn),
         })),
       }
     },
@@ -61,40 +43,44 @@ function configureLatex() {
     base: 'vs',
     inherit: true,
     rules: [
-      { token: 'keyword.latex', foreground: '0D7C66' },
-      { token: 'tag.latex', foreground: '0D7C66' },
-      { token: 'comment', foreground: '829188', fontStyle: 'italic' },
-      { token: 'string', foreground: '8B5D2E' },
+      { token: 'keyword', foreground: '244F99' },
+      { token: 'type.identifier', foreground: '863862', fontStyle: 'bold' },
+      { token: 'number', foreground: '945326' },
+      { token: 'tag.latex', foreground: '234E9B' },
+      { token: 'comment', foreground: '727D8B', fontStyle: 'italic' },
+      { token: 'string', foreground: '935228' },
     ],
     colors: {
-      'editor.background': '#FBFCF9',
-      'editor.foreground': '#26332E',
-      'editorLineNumber.foreground': '#A4AEA8',
-      'editorLineNumber.activeForeground': '#527267',
-      'editor.lineHighlightBackground': '#F1F5F0',
-      'editor.selectionBackground': '#CDE8DE',
-      'editorCursor.foreground': '#087A63',
-      'editorIndentGuide.background1': '#E5EAE6',
+      'editor.background': '#FFFFFF',
+      'editor.foreground': '#242A34',
+      'editorLineNumber.foreground': '#9DA4AF',
+      'editorLineNumber.activeForeground': '#53617B',
+      'editor.lineHighlightBackground': '#F5F7FA',
+      'editor.selectionBackground': '#D7E5FC',
+      'editorCursor.foreground': '#234E9B',
+      'editorIndentGuide.background1': '#E8EBF0',
     },
   })
   monaco.editor.defineTheme('papertex-dark', {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'keyword.latex', foreground: '65D6BA' },
-      { token: 'tag.latex', foreground: '65D6BA' },
-      { token: 'comment', foreground: '718078', fontStyle: 'italic' },
-      { token: 'string', foreground: 'E4B579' },
+      { token: 'keyword', foreground: '93BAFF' },
+      { token: 'type.identifier', foreground: 'F0A5CF', fontStyle: 'bold' },
+      { token: 'number', foreground: 'EDC690' },
+      { token: 'tag.latex', foreground: '93BAFF' },
+      { token: 'comment', foreground: '8C96A8', fontStyle: 'italic' },
+      { token: 'string', foreground: 'EDC690' },
     ],
     colors: {
-      'editor.background': '#161C19',
-      'editor.foreground': '#DDE5E0',
-      'editorLineNumber.foreground': '#58645E',
-      'editorLineNumber.activeForeground': '#A8B9B1',
-      'editor.lineHighlightBackground': '#1D2622',
-      'editor.selectionBackground': '#285347',
-      'editorCursor.foreground': '#69DDBE',
-      'editorIndentGuide.background1': '#2B3530',
+      'editor.background': '#202228',
+      'editor.foreground': '#E2E5EB',
+      'editorLineNumber.foreground': '#717988',
+      'editorLineNumber.activeForeground': '#B8C3D2',
+      'editor.lineHighlightBackground': '#282B33',
+      'editor.selectionBackground': '#374A6A',
+      'editorCursor.foreground': '#97BFFF',
+      'editorIndentGuide.background1': '#343842',
     },
   })
 }
@@ -173,10 +159,7 @@ export function EditorPane({
       <div className="editor-surface">
         {!activeTab ? (
           <div className="editor-empty">
-            <div className="editor-empty__glyph"><Braces size={34} /></div>
-            <h3>打开一个文件开始写作</h3>
-            <p>从左侧项目树选择 .tex、.bib 或其他文本文件。</p>
-            <span><kbd>Ctrl</kbd><b>+</b><kbd>Enter</kbd> 编译论文</span>
+            <p>从左侧打开文件</p>
           </div>
         ) : activeTab.kind === 'image' ? (
           <div className="asset-preview">
@@ -195,6 +178,15 @@ export function EditorPane({
             onChange={(value) => onChange(activeTab.path, value ?? '')}
             options={{
               automaticLayout: true,
+              tabCompletion: 'on',
+              quickSuggestions: false,
+              wordBasedSuggestions: 'off',
+              acceptSuggestionOnEnter: 'off',
+              suggestSelection: 'first',
+              lineNumbersMinChars: 3,
+              scrollbar: { verticalScrollbarSize: 9, horizontalScrollbarSize: 9 },
+              overviewRulerLanes: 0,
+              hideCursorInOverviewRuler: true,
               fontFamily: "'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace",
               fontSize: 14,
               lineHeight: 23,

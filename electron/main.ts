@@ -10,10 +10,13 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { createApplicationMenu } from './menu'
+import { saveDocument } from './lib/save-document'
+import { readTree, toRelative } from './lib/project-tree'
 import { compileLatex, detectCompilers, stopCompilation } from './lib/compiler'
 import { resolveProjectPath, validateEntryName } from './lib/path-safety'
-import { chineseMainTex, englishMainTex, referencesBib } from './templates'
+import { createProjectFiles } from './lib/create-project'
 import type {
   AssetResult,
   CompileRequest,
@@ -23,40 +26,15 @@ import type {
   MenuAction,
   ProjectInfo,
   ProjectSnapshot,
-} from './types'
+} from '../shared/contracts'
 
 app.setName('PaperTeX')
 
 const MAX_TEXT_FILE_SIZE = 10 * 1024 * 1024
 const MAX_ASSET_SIZE = 30 * 1024 * 1024
-const IGNORED_NAMES = new Set([
-  '.git',
-  '.svn',
-  '.hg',
-  '.DS_Store',
-  'Thumbs.db',
-  'node_modules',
-  'dist',
-  'dist-electron',
-  'release',
-])
-const IGNORED_SUFFIXES = [
-  '.aux',
-  '.bbl',
-  '.bcf',
-  '.blg',
-  '.fdb_latexmk',
-  '.fls',
-  '.lof',
-  '.log',
-  '.lot',
-  '.out',
-  '.run.xml',
-  '.synctex.gz',
-  '.toc',
-]
-
 let mainWindow: BrowserWindow | null = null
+let closing = false
+let quitting = false
 let projectRoot: string | null = null
 let compilerCache: { value: CompilerInfo[]; timestamp: number } | null = null
 let lastPdf: { data: Buffer; suggestedName: string } | null = null
@@ -92,47 +70,6 @@ function requireProject(): string {
   return projectRoot
 }
 
-function toRelative(root: string, absolute: string): string {
-  return path.relative(root, absolute).split(path.sep).join('/')
-}
-
-function shouldIgnore(name: string): boolean {
-  if (IGNORED_NAMES.has(name)) return true
-  return IGNORED_SUFFIXES.some((suffix) => name.endsWith(suffix))
-}
-
-async function readTree(root: string, directory = root, depth = 0): Promise<FileNode[]> {
-  if (depth > 30) return []
-  const entries = await readdir(directory, { withFileTypes: true })
-  const nodes: FileNode[] = []
-
-  for (const entry of entries) {
-    if (shouldIgnore(entry.name) || entry.isSymbolicLink()) continue
-    const absolute = path.join(directory, entry.name)
-    if (entry.isDirectory()) {
-      nodes.push({
-        name: entry.name,
-        path: toRelative(root, absolute),
-        kind: 'directory',
-        children: await readTree(root, absolute, depth + 1),
-      })
-    } else if (entry.isFile()) {
-      const fileStat = await stat(absolute)
-      nodes.push({
-        name: entry.name,
-        path: toRelative(root, absolute),
-        kind: 'file',
-        size: fileStat.size,
-      })
-    }
-  }
-
-  return nodes.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1
-    return a.name.localeCompare(b.name, 'zh-CN', { numeric: true })
-  })
-}
-
 function projectInfo(root: string): ProjectInfo {
   return { name: path.basename(root), path: root }
 }
@@ -144,10 +81,11 @@ async function snapshot(root = requireProject()): Promise<ProjectSnapshot> {
 async function setProject(root: string): Promise<ProjectSnapshot> {
   const rootStat = await stat(root)
   if (!rootStat.isDirectory()) throw new Error('选择的路径不是文件夹')
-  projectRoot = await realpath(root)
+  const nextRoot = await realpath(root)
+  const result = await snapshot(nextRoot)
+  await writeSettings({ recentProject: nextRoot })
+  projectRoot = nextRoot
   lastPdf = null
-  await writeSettings({ recentProject: projectRoot })
-  const result = await snapshot(projectRoot)
   mainWindow?.setTitle(`${result.project.name} — PaperTeX`)
   return result
 }
@@ -222,76 +160,34 @@ function sendMenuAction(action: MenuAction): void {
   mainWindow?.webContents.send('menu:action', action)
 }
 
-function createApplicationMenu(): void {
-  const isMac = process.platform === 'darwin'
-  const template: Electron.MenuItemConstructorOptions[] = [
-    ...(isMac
-      ? [
-          {
-            label: app.name,
-            submenu: [
-              { role: 'about' as const },
-              { type: 'separator' as const },
-              { role: 'services' as const },
-              { type: 'separator' as const },
-              { role: 'hide' as const },
-              { role: 'hideOthers' as const },
-              { role: 'unhide' as const },
-              { type: 'separator' as const },
-              { role: 'quit' as const },
-            ],
-          },
-        ]
-      : []),
-    {
-      label: '文件',
-      submenu: [
-        { label: '新建论文项目…', accelerator: 'CmdOrCtrl+Shift+N', click: () => sendMenuAction('new-project') },
-        { label: '打开论文项目…', accelerator: 'CmdOrCtrl+O', click: () => sendMenuAction('open-project') },
-        { type: 'separator' },
-        { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => sendMenuAction('save') },
-        { label: '导出 PDF…', accelerator: 'CmdOrCtrl+Shift+S', click: () => sendMenuAction('save-pdf') },
-        { type: 'separator' },
-        ...(isMac ? [] : [{ role: 'quit' as const, label: '退出' }]),
-      ],
-    },
-    {
-      label: '编辑',
-      submenu: [
-        { role: 'undo', label: '撤销' },
-        { role: 'redo', label: '重做' },
-        { type: 'separator' },
-        { role: 'cut', label: '剪切' },
-        { role: 'copy', label: '复制' },
-        { role: 'paste', label: '粘贴' },
-        { role: 'selectAll', label: '全选' },
-      ],
-    },
-    {
-      label: '编译',
-      submenu: [
-        { label: '编译论文', accelerator: 'CmdOrCtrl+Enter', click: () => sendMenuAction('compile') },
-        { label: '停止编译', accelerator: 'CmdOrCtrl+.', click: () => stopCompilation() },
-      ],
-    },
-    {
-      label: '视图',
-      submenu: [
-        { label: '刷新项目文件', accelerator: 'F5', click: () => sendMenuAction('refresh') },
-        { label: '切换深浅主题', accelerator: 'CmdOrCtrl+Shift+L', click: () => sendMenuAction('toggle-theme') },
-        { type: 'separator' },
-        { role: 'resetZoom', label: '实际大小' },
-        { role: 'zoomIn', label: '放大' },
-        { role: 'zoomOut', label: '缩小' },
-        { type: 'separator' },
-        { role: 'togglefullscreen', label: '全屏' },
-      ],
-    },
-  ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
-}
-
 function registerIpc(): void {
+  ipcMain.on('app:finish-pending-close', async (event, saved: unknown) => {
+    const win = mainWindow
+    if (!win || event.sender !== win.webContents) return
+    const resumeQuit = quitting
+    const resumeClose = closing
+    closing = quitting = false
+    if (saved !== true) {
+      if (!resumeClose && !resumeQuit) return
+      const choice = await dialog.showMessageBox(win, {
+        type: 'warning',
+        message: '部分修改未能保存',
+        detail: '可以返回编辑器复制未保存的内容或重试。放弃修改会永久丢失尚未写入磁盘的内容。',
+        buttons: ['返回编辑器', '放弃未保存的修改并关闭'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      if (choice.response === 1 && !win.isDestroyed()) {
+        win.destroy()
+        if (resumeQuit) app.quit()
+      }
+      return
+    }
+    if (resumeQuit) app.quit()
+    else if (resumeClose) win.close()
+    else win.reload()
+  })
+
   ipcMain.handle('app:initial-state', async (): Promise<InitialState> => {
     let project: ProjectInfo | null = null
     let tree: FileNode[] = []
@@ -354,9 +250,7 @@ function registerIpc(): void {
         if (confirm.response !== 1) return null
       }
 
-      await mkdir(path.join(target, 'figures'), { recursive: true })
-      await writeFile(path.join(target, 'main.tex'), template === 'chinese' ? chineseMainTex : englishMainTex, 'utf8')
-      await writeFile(path.join(target, 'references.bib'), referencesBib, 'utf8')
+      await createProjectFiles(target, template, nonEmpty)
       return setProject(target)
     },
   )
@@ -375,11 +269,23 @@ function registerIpc(): void {
 
   ipcMain.handle(
     'file:write-text',
-    async (_event, relativePath: unknown, content: unknown): Promise<void> => {
+    async (_event, relativePath: unknown, content: unknown, expected: unknown): Promise<string | null> => {
       const target = await resolveProjectPath(requireProject(), ensureString(relativePath, '文件路径'), { mustExist: true })
       const text = ensureString(content, '文件内容')
       if (Buffer.byteLength(text, 'utf8') > MAX_TEXT_FILE_SIZE) throw new Error('文本文件超过 10 MB，拒绝保存')
-      await writeFile(target, text, 'utf8')
+      if ((await stat(target)).size > MAX_TEXT_FILE_SIZE) throw new Error('磁盘文件超过 10 MB，无法安全比较')
+      return saveDocument(target, ensureString(expected, '原始内容'), text, async () => {
+        const choice = await dialog.showMessageBox(mainWindow!, {
+          type: 'warning',
+          title: '文件已被其他程序修改',
+          message: `“${relativePath}”的磁盘内容已改变`,
+          detail: '取消会保留磁盘内容和当前编辑。继续保存会先在同一目录备份磁盘版本为 .bak 文件，再写入编辑器中的内容。',
+          buttons: ['取消保存', '备份磁盘版本并保存'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        return choice.response === 1
+      })
     },
   )
 
@@ -466,7 +372,7 @@ function registerIpc(): void {
   ipcMain.handle('compiler:run', async (_event, request: CompileRequest) => {
     const root = requireProject()
     const result = await compileLatex(root, request, await getCompilers())
-    if (result.success && result.pdfBase64) {
+    if (root === projectRoot && result.success && result.pdfBase64) {
       lastPdf = {
         data: Buffer.from(result.pdfBase64, 'base64'),
         suggestedName: `${path.parse(request.path).name}.pdf`,
@@ -476,14 +382,15 @@ function registerIpc(): void {
   })
   ipcMain.handle('compiler:stop', (): boolean => stopCompilation())
   ipcMain.handle('compiler:save-pdf', async (): Promise<string | null> => {
-    if (!lastPdf) throw new Error('请先成功编译一次论文')
+    const pdf = lastPdf
+    if (!pdf) throw new Error('请先成功编译一次论文')
     const choice = await dialog.showSaveDialog(mainWindow!, {
       title: '导出 PDF',
-      defaultPath: lastPdf.suggestedName,
+      defaultPath: pdf.suggestedName,
       filters: [{ name: 'PDF 文档', extensions: ['pdf'] }],
     })
     if (choice.canceled || !choice.filePath) return null
-    await writeFile(choice.filePath, lastPdf.data)
+    await writeFile(choice.filePath, pdf.data)
     return choice.filePath
   })
 }
@@ -522,7 +429,9 @@ async function createWindow(): Promise<void> {
     if (!allowed || !url.startsWith(allowed)) event.preventDefault()
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('close', () => { closing = true })
   mainWindow.on('closed', () => {
+    closing = false
     mainWindow = null
   })
 
@@ -547,7 +456,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('io.github.porply1.papertex')
   await restoreRecentProject()
   registerIpc()
-  createApplicationMenu()
+  createApplicationMenu(sendMenuAction)
   await createWindow()
 
   app.on('activate', async () => {
@@ -560,5 +469,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  quitting = true
   stopCompilation()
 })

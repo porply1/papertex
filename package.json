@@ -17,7 +17,12 @@
     "node": ">=22.12.0"
   },
   "main": "dist-electron/main.js",
+  "bin": { "papertex": "bin/papertex.cjs" },
   "scripts": {
+    "pack:cli": "npm run build:electron && node scripts/pack-cli.mjs",
+    "test:desktop": "npm run build && node --test scripts/desktop-smoke.mjs",
+    "test:cli": "npm run build:electron && node --test scripts/cli-smoke.mjs",
+    "cli": "node bin/papertex.cjs",
     "dev": "npm run build:electron && concurrently -k -n RENDERER,ELECTRON -c cyan,magenta \"vite --host 127.0.0.1\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build:renderer": "vite build",
@@ -46,6 +51,7 @@
     "lucide-react": "latest",
     "monaco-editor": "latest",
     "pdfjs-dist": "latest",
+    "playwright-core": "1.66.1",
     "react": "latest",
     "react-dom": "latest",
     "typescript": "latest",

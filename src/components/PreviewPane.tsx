@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, CircleStop, Download, FileOutput, Play, ScrollText, TriangleAlert } from 'lucide-react'
+import { AlertCircle, CheckCircle2, TriangleAlert } from 'lucide-react'
 import type { CompileResult, Diagnostic } from '../types'
 import { PdfPreview } from './PdfPreview'
 
@@ -7,38 +7,35 @@ interface PreviewPaneProps {
   compiling: boolean
   view: 'pdf' | 'logs'
   onViewChange: (view: 'pdf' | 'logs') => void
-  onCompile: () => void
-  onStop: () => void
-  onSavePdf: () => void
+  modifier: string
   onDiagnostic: (diagnostic: Diagnostic) => void
 }
 
-export function PreviewPane({ result, compiling, view, onViewChange, onCompile, onStop, onSavePdf, onDiagnostic }: PreviewPaneProps) {
+export function PreviewPane({ result, compiling, view, onViewChange, modifier, onDiagnostic }: PreviewPaneProps) {
   const errors = result?.diagnostics.filter((item) => item.severity === 'error').length ?? 0
   const warnings = result?.diagnostics.filter((item) => item.severity === 'warning').length ?? 0
   return (
     <section className="preview-pane">
       <div className="preview-tabs">
-        <button className={view === 'pdf' ? 'active' : ''} onClick={() => onViewChange('pdf')}><FileOutput size={15} /> PDF</button>
+        <button className={view === 'pdf' ? 'active' : ''} onClick={() => onViewChange('pdf')}>PDF 预览</button>
         <button className={view === 'logs' ? 'active' : ''} onClick={() => onViewChange('logs')}>
-          <ScrollText size={15} /> 日志
+          编译日志
           {(errors > 0 || warnings > 0) && <span className={errors ? 'badge badge--error' : 'badge'}>{errors || warnings}</span>}
         </button>
         <i />
-        {result?.success && <button className="preview-action" onClick={onSavePdf} title="导出 PDF"><Download size={15} /></button>}
-        {compiling ? (
-          <button className="preview-action preview-action--stop" onClick={onStop}><CircleStop size={15} /> 停止</button>
-        ) : (
-          <button className="preview-action preview-action--compile" onClick={onCompile}><Play size={14} fill="currentColor" /> 编译</button>
+        {result && !compiling && (
+          <span className={`result-status ${result.success ? 'result-status--ok' : 'result-status--error'}`}>
+            {result.success ? `${result.engine} · ${(result.durationMs / 1000).toFixed(1)} s` : '编译失败'}
+          </span>
         )}
       </div>
       <div className="preview-content">
         {view === 'pdf' ? (
-          <PdfPreview pdfBase64={result?.pdfBase64} compiling={compiling} />
+          <PdfPreview modifier={modifier} pdfBase64={result?.pdfBase64} compiling={compiling} />
         ) : (
           <div className="log-view">
             {!result ? (
-              <div className="log-empty"><ScrollText size={32} /><h3>还没有编译日志</h3><p>首次编译后，错误、警告和完整日志会显示在这里。</p></div>
+              <div className="log-empty"><p>编译后在这里查看日志。</p></div>
             ) : (
               <>
                 <div className={`compile-summary ${result.success ? 'compile-summary--success' : 'compile-summary--error'}`}>
