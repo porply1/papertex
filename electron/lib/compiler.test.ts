@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CompilerInfo } from '../types'
+import type { CompilerInfo } from '../../shared/contracts'
 import { chooseEngine, resolveCompilerDependencies } from './compiler'
 
 function detected(...installed: CompilerInfo['id'][]): CompilerInfo[] {

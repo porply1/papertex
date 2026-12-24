@@ -1,35 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type {
-  AssetResult,
-  CompileRequest,
-  CompileResult,
-  CompilerInfo,
-  InitialState,
-  MenuAction,
-  ProjectSnapshot,
-} from './types'
-
-export interface PaperTeXApi {
-  getInitialState: () => Promise<InitialState>
-  openProject: () => Promise<ProjectSnapshot | null>
-  createProject: (template: 'chinese' | 'english') => Promise<ProjectSnapshot | null>
-  refreshProject: () => Promise<ProjectSnapshot>
-  exportProjectZip: () => Promise<string | null>
-  revealProject: () => Promise<void>
-  readTextFile: (path: string) => Promise<string>
-  writeTextFile: (path: string, content: string) => Promise<void>
-  readAsset: (path: string) => Promise<AssetResult>
-  createEntry: (parentPath: string, name: string, kind: 'file' | 'directory') => Promise<ProjectSnapshot>
-  renameEntry: (path: string, newName: string) => Promise<ProjectSnapshot>
-  deleteEntry: (path: string) => Promise<ProjectSnapshot>
-  importFiles: (targetPath: string) => Promise<ProjectSnapshot | null>
-  revealFile: (path: string) => Promise<void>
-  detectCompilers: () => Promise<CompilerInfo[]>
-  compile: (request: CompileRequest) => Promise<CompileResult>
-  stopCompile: () => Promise<boolean>
-  savePdf: () => Promise<string | null>
-  onMenuAction: (callback: (action: MenuAction) => void) => () => void
-}
+import type { MenuAction, PaperTeXApi } from '../shared/contracts'
 
 const api: PaperTeXApi = {
   getInitialState: () => ipcRenderer.invoke('app:initial-state'),

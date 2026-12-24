@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { Diagnostic } from '../types'
+import type { Diagnostic } from '../../shared/contracts'
 
 function normalizeFile(projectRoot: string, rawFile: string): string | undefined {
   const value = rawFile.trim().replace(/^['"]|['"]$/g, '')

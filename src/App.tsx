@@ -1,33 +1,21 @@
 import { LoaderCircle, Save, WifiOff } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CompilerDialog } from './components/CompilerDialog'
 import { ConfirmDialog, InputDialog } from './components/Dialog'
 import { EditorPane } from './components/EditorPane'
 import { FileExplorer } from './components/FileExplorer'
 import { PreviewPane } from './components/PreviewPane'
-import { Toasts, type ToastState } from './components/Toast'
+import { Toasts } from './components/Toast'
 import { Topbar } from './components/Topbar'
 import { Welcome } from './components/Welcome'
-import { baseName, flattenFiles, isImageFile, isTextFile, parentPath } from './lib/files'
-import type {
-  CompileEngine,
-  CompileResult,
-  CompilerInfo,
-  Diagnostic,
-  EditorTab,
-  FileNode,
-  InitialState,
-  MenuAction,
-  ProjectInfo,
-  ProjectSnapshot,
-} from './types'
+import { baseName, flattenFiles, parentPath } from './lib/files'
+import { useEditorTabs } from './hooks/useEditorTabs'
+import { useCompilation } from './hooks/useCompilation'
+import { useWorkspaceLayout } from './hooks/useWorkspaceLayout'
+import { errorMessage, useNotifications } from './hooks/useNotifications'
+import type { Diagnostic, FileNode, InitialState, MenuAction, ProjectInfo, ProjectSnapshot } from './types'
 
-type Theme = 'light' | 'dark'
 type InputMode = 'file' | 'directory' | 'rename' | null
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function findNode(nodes: FileNode[], target: string | null): FileNode | null {
   if (!target) return null
@@ -50,109 +38,23 @@ export default function App() {
   const [initializing, setInitializing] = useState(true)
   const [project, setProject] = useState<ProjectInfo | null>(null)
   const [tree, setTree] = useState<FileNode[]>([])
-  const [compilers, setCompilers] = useState<CompilerInfo[]>([])
   const [platform, setPlatform] = useState<InitialState['platform']>('linux')
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('papertex-theme') === 'dark' ? 'dark' : 'light'))
-  const [tabs, setTabs] = useState<EditorTab[]>([])
-  const tabsRef = useRef<EditorTab[]>([])
-  const [activePath, setActivePath] = useState<string | null>(null)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [rootDocument, setRootDocument] = useState('')
-  const [engine, setEngine] = useState<CompileEngine>('auto')
-  const [result, setResult] = useState<CompileResult | null>(null)
-  const [compiling, setCompiling] = useState(false)
-  const [previewView, setPreviewView] = useState<'pdf' | 'logs'>('pdf')
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved')
   const [inputMode, setInputMode] = useState<InputMode>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [compilerDialogOpen, setCompilerDialogOpen] = useState(false)
-  const [checkingCompilers, setCheckingCompilers] = useState(false)
   const [jumpTarget, setJumpTarget] = useState<{ path: string; line: number; nonce: number } | null>(null)
-  const [toasts, setToasts] = useState<ToastState[]>([])
-  const [leftWidth, setLeftWidth] = useState(() => Number(localStorage.getItem('papertex-left-width')) || 244)
-  const [rightWidth, setRightWidth] = useState(() => Number(localStorage.getItem('papertex-right-width')) || 520)
-  const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
-  const pendingWrites = useRef(new Map<string, Promise<void>>())
-  const toastCounter = useRef(0)
 
-  const updateTabs = useCallback((updater: (current: EditorTab[]) => EditorTab[]) => {
-    setTabs((current) => {
-      const next = updater(current)
-      tabsRef.current = next
-      return next
-    })
-  }, [])
-
-  const notify = useCallback((message: string, type: ToastState['type'] = 'info') => {
-    const id = ++toastCounter.current
-    setToasts((items) => [...items, { id, type, message }].slice(-4))
-    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 4_500)
-  }, [])
-
-  const persistContent = useCallback(async (filePath: string, content: string) => {
-    const previous = pendingWrites.current.get(filePath) ?? Promise.resolve()
-    setSaveStatus('saving')
-    const operation = previous
-      .catch(() => undefined)
-      .then(() => window.papertex.writeTextFile(filePath, content))
-      .then(() => {
-        updateTabs((items) => items.map((item) => item.path === filePath && item.content === content ? { ...item, dirty: false } : item))
-        setSaveStatus('saved')
-      })
-      .catch((error: unknown) => {
-        setSaveStatus('error')
-        notify(`保存失败：${errorMessage(error)}`, 'error')
-        throw error
-      })
-      .finally(() => {
-        if (pendingWrites.current.get(filePath) === operation) pendingWrites.current.delete(filePath)
-      })
-    pendingWrites.current.set(filePath, operation)
-    return operation
-  }, [notify, updateTabs])
-
-  const scheduleSave = useCallback((filePath: string, content: string) => {
-    const oldTimer = saveTimers.current.get(filePath)
-    if (oldTimer) clearTimeout(oldTimer)
-    saveTimers.current.set(filePath, setTimeout(() => {
-      saveTimers.current.delete(filePath)
-      void persistContent(filePath, content)
-    }, 650))
-  }, [persistContent])
-
-  const flushAll = useCallback(async () => {
-    for (const timer of saveTimers.current.values()) clearTimeout(timer)
-    saveTimers.current.clear()
-    await Promise.allSettled([...pendingWrites.current.values()])
-    const dirty = tabsRef.current.filter((tab) => tab.kind === 'text' && tab.dirty)
-    const outcomes = await Promise.allSettled(dirty.map((tab) => persistContent(tab.path, tab.content)))
-    if (outcomes.some((outcome) => outcome.status === 'rejected')) throw new Error('有文件未能保存')
-  }, [persistContent])
-
-  const loadPath = useCallback(async (filePath: string) => {
-    const existing = tabsRef.current.find((tab) => tab.path === filePath)
-    if (existing) {
-      setActivePath(filePath)
-      return
-    }
-    try {
-      let tab: EditorTab
-      if (isTextFile(filePath)) {
-        tab = { path: filePath, name: baseName(filePath), kind: 'text', content: await window.papertex.readTextFile(filePath), dirty: false }
-      } else if (isImageFile(filePath)) {
-        const asset = await window.papertex.readAsset(filePath)
-        tab = { path: filePath, name: baseName(filePath), kind: 'image', content: asset.dataUrl, mime: asset.mime, dirty: false }
-      } else {
-        tab = { path: filePath, name: baseName(filePath), kind: 'unsupported', content: '', dirty: false }
-      }
-      updateTabs((items) => [...items, tab])
-      setActivePath(filePath)
-    } catch (error) {
-      notify(`无法打开文件：${errorMessage(error)}`, 'error')
-    }
-  }, [notify, updateTabs])
+  const { notify, toasts, dismiss } = useNotifications()
+  const { theme, setTheme, leftWidth, rightWidth, startResize } = useWorkspaceLayout()
+  const { tabs, activePath, setActivePath, resetTabs, loadPath, updateTabs,
+    handleEditorChange, closeTab, saveStatus, flushAll } = useEditorTabs(notify)
+  const { compilers, setCompilers, engine, setEngine, compiling, result,
+    compilerDialogOpen, setCompilerDialogOpen, checkingCompilers, redetectCompilers,
+    previewView, setPreviewView, compile, stopCompile, savePdf, resetCompilation
+  } = useCompilation(rootDocument, flushAll, notify)
 
   const chooseRootDocument = useCallback((snapshot: ProjectSnapshot): string => {
     const files = flattenFiles(snapshot.tree).filter((file) => file.path.toLowerCase().endsWith('.tex'))
@@ -167,15 +69,11 @@ export default function App() {
     setProject(snapshot.project)
     setTree(snapshot.tree)
     if (resetWorkspace) {
-      for (const timer of saveTimers.current.values()) clearTimeout(timer)
-      saveTimers.current.clear()
-      tabsRef.current = []
-      setTabs([])
-      setActivePath(null)
+      resetTabs()
+      resetCompilation()
+      setJumpTarget(null)
       setSelectedPath(null)
       setExpanded(new Set(snapshot.tree.filter((node) => node.kind === 'directory').map((node) => node.path)))
-      setResult(null)
-      setPreviewView('pdf')
     }
     const root = chooseRootDocument(snapshot)
     setRootDocument(root)
@@ -183,7 +81,7 @@ export default function App() {
       localStorage.setItem(`papertex-root:${snapshot.project.path}`, root)
       if (resetWorkspace) await loadPath(root)
     }
-  }, [chooseRootDocument, loadPath])
+  }, [chooseRootDocument, loadPath, resetTabs, resetCompilation])
 
   const openProject = useCallback(async () => {
     try {
@@ -222,11 +120,6 @@ export default function App() {
     return () => { disposed = true }
   }, [applyProject, notify])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('papertex-theme', theme)
-  }, [theme])
-
   const texFiles = useMemo(() => flattenFiles(tree).filter((file) => file.path.toLowerCase().endsWith('.tex')), [tree])
   const selectedNode = useMemo(() => findNode(tree, selectedPath), [selectedPath, tree])
 
@@ -251,57 +144,6 @@ export default function App() {
     if (node.kind === 'file') void loadPath(node.path)
   }, [loadPath])
 
-  const handleEditorChange = useCallback((filePath: string, content: string) => {
-    updateTabs((items) => items.map((item) => item.path === filePath ? { ...item, content, dirty: true } : item))
-    scheduleSave(filePath, content)
-  }, [scheduleSave, updateTabs])
-
-  const closeTab = useCallback(async (filePath: string) => {
-    const tab = tabsRef.current.find((item) => item.path === filePath)
-    const timer = saveTimers.current.get(filePath)
-    if (timer) { clearTimeout(timer); saveTimers.current.delete(filePath) }
-    if (tab?.dirty && tab.kind === 'text') {
-      try { await persistContent(tab.path, tab.content) } catch { return }
-    }
-    updateTabs((items) => {
-      const index = items.findIndex((item) => item.path === filePath)
-      const next = items.filter((item) => item.path !== filePath)
-      if (activePath === filePath) setActivePath(next[Math.max(0, index - 1)]?.path ?? null)
-      return next
-    })
-  }, [activePath, persistContent, updateTabs])
-
-  const compile = useCallback(async () => {
-    if (!rootDocument || compiling) return
-    try {
-      await flushAll()
-      setCompiling(true)
-      const next = await window.papertex.compile({ path: rootDocument, engine })
-      setResult(next)
-      setPreviewView(next.success ? 'pdf' : 'logs')
-      notify(next.message ?? (next.success ? '编译成功' : '编译失败'), next.success ? 'success' : 'error')
-      if (!next.success && !compilers.some((item) => item.available)) setCompilerDialogOpen(true)
-    } catch (error) {
-      notify(`编译失败：${errorMessage(error)}`, 'error')
-      setPreviewView('logs')
-    } finally {
-      setCompiling(false)
-    }
-  }, [compilers, compiling, engine, flushAll, notify, rootDocument])
-
-  const stopCompile = useCallback(async () => {
-    await window.papertex.stopCompile()
-  }, [])
-
-  const savePdf = useCallback(async () => {
-    try {
-      const saved = await window.papertex.savePdf()
-      if (saved) notify('PDF 已导出', 'success')
-    } catch (error) {
-      notify(errorMessage(error), 'error')
-    }
-  }, [notify])
-
   const exportZip = useCallback(async () => {
     try {
       await flushAll()
@@ -316,6 +158,7 @@ export default function App() {
     if (!inputMode) return
     try {
       if (inputMode === 'rename' && selectedNode) {
+        await flushAll()
         const oldPath = selectedNode.path
         const nextPath = [parentPath(oldPath), value].filter(Boolean).join('/')
         const snapshot = await window.papertex.renameEntry(oldPath, value)
@@ -341,11 +184,12 @@ export default function App() {
     } catch (error) {
       notify(`操作失败：${errorMessage(error)}`, 'error')
     }
-  }, [inputMode, loadPath, notify, selectedNode, updateTabs])
+  }, [flushAll, inputMode, loadPath, notify, selectedNode, updateTabs])
 
   const deleteSelected = useCallback(async () => {
     if (!selectedNode) return
     try {
+      await flushAll()
       const deletedPath = selectedNode.path
       const snapshot = await window.papertex.deleteEntry(deletedPath)
       setTree(snapshot.tree)
@@ -358,7 +202,7 @@ export default function App() {
     } catch (error) {
       notify(`删除失败：${errorMessage(error)}`, 'error')
     }
-  }, [activePath, notify, rootDocument, selectedNode, updateTabs])
+  }, [activePath, flushAll, notify, rootDocument, selectedNode, updateTabs])
 
   const importFiles = useCallback(async () => {
     const target = selectedNode?.kind === 'directory' ? selectedNode.path : selectedNode ? parentPath(selectedNode.path) : ''
@@ -380,48 +224,10 @@ export default function App() {
     setJumpTarget({ path: targetPath, line: diagnostic.line, nonce: Date.now() })
   }, [loadPath, rootDocument])
 
-  const redetectCompilers = useCallback(async () => {
-    setCheckingCompilers(true)
-    try {
-      const next = await window.papertex.detectCompilers()
-      setCompilers(next)
-      notify(next.some((item) => item.available) ? '编译器检测完成' : '仍未检测到编译器', next.some((item) => item.available) ? 'success' : 'info')
-    } catch (error) {
-      notify(`检测失败：${errorMessage(error)}`, 'error')
-    } finally {
-      setCheckingCompilers(false)
-    }
-  }, [notify])
-
   const setRoot = useCallback((value: string) => {
     setRootDocument(value)
     if (project) localStorage.setItem(`papertex-root:${project.path}`, value)
   }, [project])
-
-  const startResize = useCallback((side: 'left' | 'right', event: ReactPointerEvent) => {
-    event.preventDefault()
-    const startX = event.clientX
-    const startWidth = side === 'left' ? leftWidth : rightWidth
-    let finalWidth = startWidth
-    document.body.classList.add('is-resizing')
-    const move = (pointerEvent: PointerEvent) => {
-      const delta = pointerEvent.clientX - startX
-      const next = side === 'left'
-        ? Math.min(390, Math.max(190, startWidth + delta))
-        : Math.min(820, Math.max(330, startWidth - delta))
-      finalWidth = next
-      if (side === 'left') setLeftWidth(next)
-      else setRightWidth(next)
-    }
-    const up = () => {
-      document.body.classList.remove('is-resizing')
-      document.removeEventListener('pointermove', move)
-      document.removeEventListener('pointerup', up)
-      localStorage.setItem(side === 'left' ? 'papertex-left-width' : 'papertex-right-width', String(finalWidth))
-    }
-    document.addEventListener('pointermove', move)
-    document.addEventListener('pointerup', up)
-  }, [leftWidth, rightWidth])
 
   const actionHandlers = useRef<Record<MenuAction, () => void>>({
     'new-project': () => undefined,
@@ -470,7 +276,7 @@ export default function App() {
           onCompilerSettings={() => setCompilerDialogOpen(true)}
         />
         {compilerDialog}
-        <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
+        <Toasts items={toasts} onDismiss={dismiss} />
       </div>
     )
   }
@@ -582,7 +388,7 @@ export default function App() {
         onConfirm={() => void deleteSelected()}
       />
       {compilerDialog}
-      <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
+      <Toasts items={toasts} onDismiss={dismiss} />
     </div>
   )
 }

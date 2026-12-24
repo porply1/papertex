@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { CompileRequest, CompileResult, CompilerInfo } from '../types'
+import type { CompileRequest, CompileResult, CompilerInfo } from '../../shared/contracts'
 import { parseLatexDiagnostics } from './diagnostics'
 import { resolveProjectPath } from './path-safety'
 
