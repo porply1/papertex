@@ -74,8 +74,11 @@ export function createSaveQueue(callbacks: SaveCallbacks, delay = 650) {
   }
 
   async function flushAll() {
-    const results = await Promise.allSettled([...pending.keys()].map(flushPath))
-    if (results.some((result) => result.status === 'rejected')) throw new Error('有文件未能保存')
+    // Another tab can be edited while an IPC write is still in flight.
+    while (pending.size) {
+      const results = await Promise.allSettled([...pending.keys()].map(flushPath))
+      if (results.some((result) => result.status === 'rejected')) throw new Error('有文件未能保存')
+    }
   }
 
   function dispose() {

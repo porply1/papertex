@@ -58,6 +58,15 @@ describe('save queue', () => {
     expect(queue.saved).not.toHaveBeenCalled()
   })
 
+  it('flushes edits made in other tabs before the first write completes', async () => {
+    const queue = setup()
+    queue.write.mockImplementationOnce(async () => { queue.schedule('b.tex', 'B') })
+    queue.schedule('a.tex', 'A')
+    await queue.flushAll()
+    expect(queue.write.mock.calls).toEqual([['a.tex', 'A'], ['b.tex', 'B']])
+    expect(queue.status).toHaveBeenLastCalledWith('saved')
+  })
+
   it('drops inactive timers on teardown', async () => {
     const queue = setup()
     queue.schedule('a.tex', 'A')
