@@ -120,10 +120,18 @@ export async function detectCompilers(): Promise<CompilerInfo[]> {
   for (const command of compilerCommands) {
     results.push(await inspectCompiler(command))
   }
-  return results
+  return resolveCompilerDependencies(results)
 }
 
-function chooseEngine(requested: CompileRequest['engine'], available: CompilerInfo[]): CompilerInfo['id'] | null {
+export function resolveCompilerDependencies(results: CompilerInfo[]): CompilerInfo[] {
+  // Our latexmk command always runs with -xelatex, even for English projects.
+  if (results.some((item) => item.id === 'xelatex' && item.available)) return results
+  return results.map((item) => item.id === 'latexmk' && item.available
+    ? { ...item, available: false, unavailableReason: '已检测到 latexmk，缺少 XeLaTeX' }
+    : item)
+}
+
+export function chooseEngine(requested: CompileRequest['engine'], available: CompilerInfo[]): CompilerInfo['id'] | null {
   if (requested !== 'auto') {
     return available.find((item) => item.id === requested && item.available)?.id ?? null
   }
@@ -175,12 +183,13 @@ export async function compileLatex(
   const detected = compilers ?? (await detectCompilers())
   const engine = chooseEngine(request.engine, detected)
   if (!engine) {
+    const reason = detected.find((item) => item.unavailableReason && (request.engine === 'auto' || item.id === request.engine))?.unavailableReason
     return {
       success: false,
-      log: '未检测到可用的 LaTeX 编译器。请安装 TeX Live、MiKTeX 或 Tectonic，安装后重启 PaperTeX。',
+      log: reason ?? '未检测到可用的 LaTeX 编译器。请安装 TeX Live、MiKTeX 或 Tectonic，安装后重启 PaperTeX。',
       durationMs: Date.now() - startedAt,
       diagnostics: [],
-      message: request.engine === 'auto' ? '未检测到 LaTeX 编译器' : `未检测到 ${request.engine}`,
+      message: reason ?? (request.engine === 'auto' ? '未检测到 LaTeX 编译器' : `未检测到 ${request.engine}`),
     }
   }
 

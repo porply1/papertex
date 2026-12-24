@@ -73,7 +73,7 @@ export function Topbar({
         <span>编译器</span>
         <select value={engine} onChange={(event) => onEngineChange(event.target.value as CompileEngine)}>
           <option value="auto">自动选择</option>
-          {compilers.map((item) => <option key={item.id} value={item.id} disabled={!item.available}>{item.label}{item.available ? '' : '（未安装）'}</option>)}
+          {compilers.map((item) => <option key={item.id} value={item.id} disabled={!item.available}>{item.label}{item.available ? '' : item.unavailableReason ? '（缺少 XeLaTeX）' : '（未检测到）'}</option>)}
         </select>
         <ChevronDown size={12} />
       </label>
@@ -82,7 +82,7 @@ export function Topbar({
         onClick={onCompilerSettings}
         title="编译器状态"
       >
-        <span />{available.length ? '本地编译' : <><CloudOff size={13} /> 未安装编译器</>}
+        <span />{available.length ? '本地编译' : <><CloudOff size={13} /> 无可用编译器</>}
       </button>
       <div className="topbar__spacer" />
       {result && !compiling && (

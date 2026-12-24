@@ -52,7 +52,7 @@ sudo apt install latexmk texlive-xetex texlive-lang-chinese texlive-latex-extra
 
 Windows 可以安装 MiKTeX 或 TeX Live；macOS 可以安装 MacTeX。安装后完全退出并重新打开 PaperTeX，再点击顶部的编译器状态进行检测。使用 MiKTeX 时，PaperTeX 会在编译命令中启用缺失宏包的自动安装，避免后台编译被确认窗口卡住。
 
-中文模板使用 `ctexart`，推荐 XeLaTeX。自动模式的选择顺序是 `latexmk`、XeLaTeX、pdfLaTeX、Tectonic。
+中文模板使用 `ctexart`，推荐 XeLaTeX。欢迎页的「检查环境」可在打开项目之前查看编译器和安装提示。PaperTeX 使用 `latexmk -xelatex`，因此只有同时检测到 XeLaTeX 才会使用 latexmk。自动选择依次尝试 latexmk、XeLaTeX、pdfLaTeX、Tectonic 中第一个可用选项。检测到可执行程序并不代表模板依赖的所有宏包均已安装。
 
 ## 测试与构建
 

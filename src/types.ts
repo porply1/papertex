@@ -17,6 +17,7 @@ export interface CompilerInfo {
   id: 'latexmk' | 'xelatex' | 'pdflatex' | 'tectonic'
   label: string
   available: boolean
+  unavailableReason?: string
   version?: string
 }
 

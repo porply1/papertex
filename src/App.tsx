@@ -448,10 +448,28 @@ export default function App() {
     return <div className="app-loading"><LoaderCircle className="spin" size={30} /><strong>PaperTeX</strong><span>正在打开桌面工作区…</span></div>
   }
 
+  const compilerDialog = (
+    <CompilerDialog
+      open={compilerDialogOpen}
+      platform={platform}
+      compilers={compilers}
+      checking={checkingCompilers}
+      onClose={() => setCompilerDialogOpen(false)}
+      onRefresh={() => void redetectCompilers()}
+    />
+  )
+
   if (!project) {
     return (
       <div className="app-shell">
-        <Welcome compilers={compilers} loading={false} onOpen={() => void openProject()} onCreate={(template) => void createProject(template)} />
+        <Welcome
+          compilers={compilers}
+          loading={false}
+          onOpen={() => void openProject()}
+          onCreate={(template) => void createProject(template)}
+          onCompilerSettings={() => setCompilerDialogOpen(true)}
+        />
+        {compilerDialog}
         <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
       </div>
     )
@@ -563,14 +581,7 @@ export default function App() {
         onCancel={() => setDeleteOpen(false)}
         onConfirm={() => void deleteSelected()}
       />
-      <CompilerDialog
-        open={compilerDialogOpen}
-        platform={platform}
-        compilers={compilers}
-        checking={checkingCompilers}
-        onClose={() => setCompilerDialogOpen(false)}
-        onRefresh={() => void redetectCompilers()}
-      />
+      {compilerDialog}
       <Toasts items={toasts} onDismiss={(id) => setToasts((items) => items.filter((item) => item.id !== id))} />
     </div>
   )

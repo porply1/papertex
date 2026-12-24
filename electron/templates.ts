@@ -61,7 +61,6 @@ export const englishMainTex = String.raw`\documentclass[a4paper,11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{graphicx}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
 
 \title{Paper Title}

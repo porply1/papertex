@@ -6,11 +6,13 @@ interface WelcomeProps {
   compilers: CompilerInfo[]
   loading: boolean
   onOpen: () => void
+  onCompilerSettings: () => void
   onCreate: (template: 'chinese' | 'english') => void
 }
 
-export function Welcome({ compilers, loading, onOpen, onCreate }: WelcomeProps) {
-  const available = compilers.filter((item) => item.available)
+export function Welcome({ compilers, loading, onOpen, onCreate, onCompilerSettings }: WelcomeProps) {
+  const hasXeLaTeX = compilers.some((item) => item.id === 'xelatex' && item.available)
+  const hasCompiler = compilers.some((item) => item.available)
   return (
     <main className="welcome">
       <div className="welcome__glow welcome__glow--one" />
@@ -43,10 +45,16 @@ export function Welcome({ compilers, loading, onOpen, onCreate }: WelcomeProps) 
         <div className="welcome__footer">
           <div><ShieldCheck size={16} /><span>文件只保存在本机</span></div>
           <div><Sparkles size={16} /><span>自动保存与实时诊断</span></div>
-          <div className={`compiler-pill ${available.length ? 'compiler-pill--ready' : ''}`}>
+          <button
+            type="button"
+            className={`compiler-pill ${hasXeLaTeX ? 'compiler-pill--ready' : ''}`}
+            onClick={onCompilerSettings}
+            aria-haspopup="dialog"
+          >
             <span className="compiler-pill__dot" />
-            {available.length ? `已检测到 ${available.map((item) => item.label).join(' / ')}` : '尚未检测到 LaTeX 编译器'}
-          </div>
+            {hasXeLaTeX ? '已检测到 XeLaTeX' : hasCompiler ? '未检测到 XeLaTeX' : '未检测到编译器'}
+            <strong>检查环境</strong>
+          </button>
         </div>
       </section>
     </main>

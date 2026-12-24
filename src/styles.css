@@ -391,18 +391,29 @@ button:disabled {
   font-size: 11px;
 }
 
-.welcome__footer > div {
+.welcome__footer > div,
+.compiler-pill {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .compiler-pill {
+  cursor: pointer;
+  font: inherit;
   margin-left: auto;
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--panel-muted);
+}
+
+.compiler-pill strong {
+  color: var(--accent);
+}
+
+.compiler-pill:hover {
+  border-color: var(--accent);
 }
 
 .compiler-pill__dot {
@@ -1628,6 +1639,8 @@ kbd {
 
 .compiler-dialog {
   width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 
 .compiler-dialog__title {
@@ -1693,8 +1706,8 @@ kbd {
 
 .compiler-row small {
   overflow: hidden;
-  color: var(--text-faint);
-  font-size: 8.5px;
+  color: var(--text-soft);
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1738,7 +1751,7 @@ kbd {
 .install-help p {
   margin: 8px 0 0 !important;
   color: var(--text-soft);
-  font-size: 9px !important;
+  font-size: 11px !important;
 }
 
 .toasts {

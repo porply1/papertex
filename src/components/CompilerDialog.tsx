@@ -14,8 +14,8 @@ function installCommand(platform: InitialState['platform']): { title: string; co
   if (platform === 'win32') {
     return {
       title: 'Windows 推荐方案',
-      command: '安装 MiKTeX 或 TeX Live，然后完全退出并重启 PaperTeX',
-      note: '中文论文需要确保已安装 ctex 宏包和 XeLaTeX。',
+      command: '安装 MiKTeX 或 TeX Live，确保包含 XeLaTeX 和 ctex 宏包。',
+      note: '已有 MiKTeX？在 MiKTeX Console 中检查 xetex 和 ctex。安装后完全退出并重新打开 PaperTeX。',
     }
   }
   if (platform === 'darwin') {
@@ -35,23 +35,24 @@ function installCommand(platform: InitialState['platform']): { title: string; co
 export function CompilerDialog({ open, platform, compilers, checking, onClose, onRefresh }: CompilerDialogProps) {
   if (!open) return null
   const help = installCommand(platform)
+  const hasXeLaTeX = compilers.some((item) => item.id === 'xelatex' && item.available)
   return (
     <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="dialog compiler-dialog">
+      <div className="dialog compiler-dialog" role="dialog" aria-labelledby="compiler-title">
         <button type="button" className="dialog__close icon-button" onClick={onClose} aria-label="关闭"><X size={17} /></button>
-        <div className="compiler-dialog__title"><span><Terminal size={22} /></span><div><h2>本地 LaTeX 编译器</h2><p>PaperTeX 只会调用本机程序，论文内容不会上传。</p></div></div>
+        <div className="compiler-dialog__title"><span><Terminal size={22} /></span><div><h2 id="compiler-title">本地 LaTeX 编译器</h2><p>PaperTeX 只会调用本机程序，论文内容不会上传。</p></div></div>
         <div className="compiler-list">
           {compilers.map((item) => (
             <div className={`compiler-row ${item.available ? 'compiler-row--ready' : ''}`} key={item.id}>
               {item.available ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
-              <div><strong>{item.label}</strong><small>{item.available ? item.version ?? '已安装' : '未检测到'}</small></div>
+              <div><strong>{item.label}</strong><small>{item.available ? item.version ?? '已安装' : item.unavailableReason ?? '未检测到'}</small></div>
               <code>{item.id}</code>
             </div>
           ))}
         </div>
-        {!compilers.some((item) => item.available) && (
+        {!hasXeLaTeX && (
           <div className="install-help">
-            <div><CircleHelp size={18} /><strong>{help.title}</strong></div>
+            <div><CircleHelp size={18} /><strong>中文模板推荐使用 XeLaTeX · {help.title}</strong></div>
             <code>{help.command}</code>
             <p>{help.note}</p>
           </div>
