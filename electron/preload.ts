@@ -20,6 +20,7 @@ const api: PaperTeXApi = {
   compile: (request) => ipcRenderer.invoke('compiler:run', request),
   stopCompile: () => ipcRenderer.invoke('compiler:stop'),
   savePdf: () => ipcRenderer.invoke('compiler:save-pdf'),
+  finishPendingClose: (saved) => ipcRenderer.send('app:finish-pending-close', saved),
   onMenuAction: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, action: MenuAction) => callback(action)
     ipcRenderer.on('menu:action', listener)

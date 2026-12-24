@@ -32,6 +32,8 @@ app.setName('PaperTeX')
 const MAX_TEXT_FILE_SIZE = 10 * 1024 * 1024
 const MAX_ASSET_SIZE = 30 * 1024 * 1024
 let mainWindow: BrowserWindow | null = null
+let closing = false
+let quitting = false
 let projectRoot: string | null = null
 let compilerCache: { value: CompilerInfo[]; timestamp: number } | null = null
 let lastPdf: { data: Buffer; suggestedName: string } | null = null
@@ -158,6 +160,33 @@ function sendMenuAction(action: MenuAction): void {
 }
 
 function registerIpc(): void {
+  ipcMain.on('app:finish-pending-close', async (event, saved: unknown) => {
+    const win = mainWindow
+    if (!win || event.sender !== win.webContents) return
+    const resumeQuit = quitting
+    const resumeClose = closing
+    closing = quitting = false
+    if (saved !== true) {
+      if (!resumeClose && !resumeQuit) return
+      const choice = await dialog.showMessageBox(win, {
+        type: 'warning',
+        message: '部分修改未能保存',
+        detail: '可以返回编辑器复制未保存的内容或重试。放弃修改会永久丢失尚未写入磁盘的内容。',
+        buttons: ['返回编辑器', '放弃未保存的修改并关闭'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      if (choice.response === 1 && !win.isDestroyed()) {
+        win.destroy()
+        if (resumeQuit) app.quit()
+      }
+      return
+    }
+    if (resumeQuit) app.quit()
+    else if (resumeClose) win.close()
+    else win.reload()
+  })
+
   ipcMain.handle('app:initial-state', async (): Promise<InitialState> => {
     let project: ProjectInfo | null = null
     let tree: FileNode[] = []
@@ -387,7 +416,9 @@ async function createWindow(): Promise<void> {
     if (!allowed || !url.startsWith(allowed)) event.preventDefault()
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('close', () => { closing = true })
   mainWindow.on('closed', () => {
+    closing = false
     mainWindow = null
   })
 
@@ -425,5 +456,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  quitting = true
   stopCompilation()
 })

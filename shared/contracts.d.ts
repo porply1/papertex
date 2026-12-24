@@ -92,5 +92,6 @@ export interface PaperTeXApi {
   compile: (request: CompileRequest) => Promise<CompileResult>
   stopCompile: () => Promise<boolean>
   savePdf: () => Promise<string | null>
+  finishPendingClose: (saved: boolean) => void
   onMenuAction: (callback: (action: MenuAction) => void) => () => void
 }

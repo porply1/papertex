@@ -67,6 +67,20 @@ describe('save queue', () => {
     expect(queue.status).toHaveBeenLastCalledWith('saved')
   })
 
+  it('blocks window close through debounce, a failed write, and retry', async () => {
+    const queue = setup()
+    expect(queue.hasPending()).toBe(false)
+    queue.schedule('paper.tex', 'draft')
+    expect(queue.hasPending()).toBe(true)
+    queue.write.mockRejectedValueOnce(new Error('write failed'))
+    await expect(queue.flushAll()).rejects.toThrow()
+    expect(queue.hasPending()).toBe(true)
+    const saved = queue.flushAll()
+    expect(queue.hasPending()).toBe(true)
+    await saved
+    expect(queue.hasPending()).toBe(false)
+  })
+
   it('drops inactive timers on teardown', async () => {
     const queue = setup()
     queue.schedule('a.tex', 'A')

@@ -86,5 +86,5 @@ export function createSaveQueue(callbacks: SaveCallbacks, delay = 650) {
     pending.clear()
   }
 
-  return { schedule, flushPath, flushAll, dispose }
+  return { schedule, flushPath, flushAll, dispose, hasPending: () => pending.size > 0 }
 }

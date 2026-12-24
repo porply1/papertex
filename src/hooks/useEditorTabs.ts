@@ -22,7 +22,27 @@ export function useEditorTabs(notify: Notify) {
     error: (path, error) => notify(`保存 ${path} 失败：${errorMessage(error)}`, 'error'),
     status: setSaveStatus,
   }))
-  useEffect(() => () => queue.dispose(), [queue])
+  useEffect(() => {
+    let flushing = false
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!queue.hasPending()) return
+      // Electron cannot await a promise in beforeunload. Cancel this attempt
+      // and resume the original close or quit only after the writes settle.
+      event.preventDefault()
+      event.returnValue = false
+      if (flushing) return
+      flushing = true
+      void queue.flushAll().then(
+        () => window.papertex.finishPendingClose(true),
+        () => window.papertex.finishPendingClose(false),
+      ).finally(() => { flushing = false })
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      queue.dispose()
+    }
+  }, [queue])
 
   const resetTabs = useCallback(() => {
     generation.current++
