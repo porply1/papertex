@@ -15,7 +15,7 @@ import { createApplicationMenu } from './menu'
 import { readTree, toRelative } from './lib/project-tree'
 import { compileLatex, detectCompilers, stopCompilation } from './lib/compiler'
 import { resolveProjectPath, validateEntryName } from './lib/path-safety'
-import { chineseMainTex, englishMainTex, referencesBib } from './templates'
+import { createProjectFiles } from './lib/create-project'
 import type {
   AssetResult,
   CompileRequest,
@@ -220,9 +220,7 @@ function registerIpc(): void {
         if (confirm.response !== 1) return null
       }
 
-      await mkdir(path.join(target, 'figures'), { recursive: true })
-      await writeFile(path.join(target, 'main.tex'), template === 'chinese' ? chineseMainTex : englishMainTex, 'utf8')
-      await writeFile(path.join(target, 'references.bib'), referencesBib, 'utf8')
+      await createProjectFiles(target, template, nonEmpty)
       return setProject(target)
     },
   )

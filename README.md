@@ -4,6 +4,21 @@
 
 PaperTeX 是一个开源、本地优先的 LaTeX 桌面论文编辑器，当前重点支持 Windows。它使用 Electron 提供独立桌面窗口，项目文件保存在用户选择的本地文件夹中；React、Monaco Editor 和 PDF.js 都随应用打包，不需要打开网页，也不会把论文上传到服务器。
 
+## 命令行与 Agent
+
+命令行在终端中直接运行，无需启动 Electron。开发分支需要 Node.js 22.12 或更高版本。已发布的 v0.1.0 桌面安装包不包含 CLI。
+
+```bash
+npm ci --ignore-scripts
+npm run build:electron
+node bin/papertex.cjs doctor --json
+node bin/papertex.cjs init demo --template english --json
+node bin/papertex.cjs check demo --json
+node bin/papertex.cjs build demo --out paper.pdf --json
+```
+
+Agent 可以读取 `diagnostics` 定位文件和行号，修复后重复执行 `check`。只有 `build` 导出 PDF。详见 [CLI 安装和自动化指南](docs/cli.md)。
+
 ## Windows 使用
 
 发布版本可从 [GitHub Releases](https://github.com/porply1/papertex/releases) 下载。也可以在 Windows 源码目录中执行 `npm run dist:win` 自行构建，生成物位于 `release/`：
@@ -58,6 +73,8 @@ Windows 可以安装 MiKTeX 或 TeX Live；macOS 可以安装 MacTeX。安装后
 
 ```bash
 npm test            # 单元测试
+npm run test:cli    # 构建并测试命令行
+npm run pack:cli    # 在 release/ 生成独立 CLI 压缩包
 npm run typecheck   # 前端与 Electron 类型检查
 npm run build       # 完整生产构建
 npm run pack        # 当前平台的未封装桌面目录

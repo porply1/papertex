@@ -196,7 +196,8 @@ export async function compileLatex(
   canceledByUser = false
   const outputDir = await mkdtemp(path.join(os.tmpdir(), 'papertex-compile-'))
   const cwd = path.dirname(sourcePath)
-  const sourceName = path.basename(sourcePath)
+  const basename = path.basename(sourcePath)
+  const sourceName = basename.startsWith('-') ? `./${basename}` : basename
   const isMiKTeX = detected.some((item) => item.available && /miktex/i.test(item.version ?? ''))
   const commandLabel = `${engine} ${buildArgs(engine, sourceName, outputDir, isMiKTeX).join(' ')}`
   let combinedLog = `$ ${commandLabel}\n\n`
@@ -234,7 +235,7 @@ export async function compileLatex(
       log: combinedLog,
       durationMs,
       pdfBase64,
-      diagnostics: parseLatexDiagnostics(combinedLog, projectRoot),
+      diagnostics: parseLatexDiagnostics(combinedLog, projectRoot, cwd),
       message: success ? '编译成功' : canceled ? '编译已停止' : timedOut ? '编译超时' : '编译失败',
     }
   } finally {

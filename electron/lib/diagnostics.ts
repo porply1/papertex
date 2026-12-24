@@ -1,9 +1,9 @@
 import path from 'node:path'
 import type { Diagnostic } from '../../shared/contracts'
 
-function normalizeFile(projectRoot: string, rawFile: string): string | undefined {
+function normalizeFile(projectRoot: string, rawFile: string, cwd: string): string | undefined {
   const value = rawFile.trim().replace(/^['"]|['"]$/g, '')
-  const absolute = path.isAbsolute(value) ? value : path.resolve(projectRoot, value)
+  const absolute = path.isAbsolute(value) ? value : path.resolve(cwd, value)
   const relative = path.relative(projectRoot, absolute)
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     return undefined
@@ -11,7 +11,7 @@ function normalizeFile(projectRoot: string, rawFile: string): string | undefined
   return relative.split(path.sep).join('/')
 }
 
-export function parseLatexDiagnostics(log: string, projectRoot: string): Diagnostic[] {
+export function parseLatexDiagnostics(log: string, projectRoot: string, cwd = projectRoot): Diagnostic[] {
   const diagnostics: Diagnostic[] = []
   const seen = new Set<string>()
   const lines = log.split(/\r?\n/)
@@ -31,7 +31,7 @@ export function parseLatexDiagnostics(log: string, projectRoot: string): Diagnos
       const message = fileLine[3].trim()
       push({
         severity: /warning/i.test(message) ? 'warning' : 'error',
-        file: normalizeFile(projectRoot, fileLine[1]),
+        file: normalizeFile(projectRoot, fileLine[1], cwd),
         line: Number(fileLine[2]),
         message,
       })
